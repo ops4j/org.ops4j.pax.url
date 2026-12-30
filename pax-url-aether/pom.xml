@@ -102,6 +102,11 @@
             <artifactId>standalone-static</artifactId>
             <version>${dependency.eu.maveniverse.maven.mima}</version>
         </dependency>
+        <dependency>
+            <groupId>commons-codec</groupId>
+            <artifactId>commons-codec</artifactId>
+            <version>${dependency.commons-codec}</version>
+        </dependency>
 
         <!-- Test -->
 
@@ -218,7 +223,7 @@
                             <artifactSet>
                                 <includes>
                                     <!--
-                                        Normaly we'd include nothing here, because classes from required artifacts are already
+                                        Normally we'd include nothing here, because classes from required artifacts are already
                                         included using Embed-Dependency for maven-bundle-plugin and all we'd have to do
                                         now is to shade what we need.
                                         The problem is that we also need dependency-reduced-pom.xml without
