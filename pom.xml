@@ -61,7 +61,7 @@
         <plugin.maven-war-plugin>3.5.1</plugin.maven-war-plugin>
         <!-- Reporting plugins -->
         <plugin.maven-checkstyle-plugin>3.6.0</plugin.maven-checkstyle-plugin>
-        <plugin.dependency.com.puppycrawl.tools.checkstyle>8.45.1</plugin.dependency.com.puppycrawl.tools.checkstyle>
+        <plugin.dependency.com.puppycrawl.tools.checkstyle>14.6.0</plugin.dependency.com.puppycrawl.tools.checkstyle>
         <plugin.maven-javadoc-plugin>3.12.0</plugin.maven-javadoc-plugin>
         <!-- Tools -->
         <plugin.maven-antrun-plugin>3.2.0</plugin.maven-antrun-plugin>
@@ -82,15 +82,15 @@
         <!-- versions of Maven dependencies -->
 
         <dependency.biz.aQute.bndlib>6.4.1</dependency.biz.aQute.bndlib>
-        <dependency.com.fasterxml.jackson.core>2.21.7</dependency.com.fasterxml.jackson.core>
+        <dependency.com.fasterxml.jackson.core>2.23.1</dependency.com.fasterxml.jackson.core>
         <dependency.commons-io>2.22.0</dependency.commons-io>
-        <dependency.eu.maveniverse.maven.mima>2.4.43</dependency.eu.maveniverse.maven.mima>
+        <dependency.eu.maveniverse.maven.mima>2.4.48</dependency.eu.maveniverse.maven.mima>
         <dependency.junit>4.13.2</dependency.junit>
         <dependency.org.apache.felix.service.obr>1.0.2</dependency.org.apache.felix.service.obr>
         <dependency.org.apache.httpcomponents.core>4.4.16</dependency.org.apache.httpcomponents.core>
         <dependency.org.apache.httpcomponents.client>4.5.14</dependency.org.apache.httpcomponents.client>
-        <dependency.org.apache.logging.log4j>2.25.5</dependency.org.apache.logging.log4j>
-        <dependency.org.apache.maven>3.9.15</dependency.org.apache.maven>
+        <dependency.org.apache.logging.log4j>2.26.1</dependency.org.apache.logging.log4j>
+        <dependency.org.apache.maven>3.9.16</dependency.org.apache.maven>
         <dependency.org.apache.maven.resolver>1.9.27</dependency.org.apache.maven.resolver>
         <dependency.org.apache.maven.shared.invoker>3.3.0</dependency.org.apache.maven.shared.invoker>
         <!--
@@ -98,10 +98,10 @@
             See: https://github.com/codehaus-plexus/plexus-cipher/commit/176289fcc2780668208ea089fdcacc0c7145f7b1
         -->
         <dependency.org.codehaus.plexus.plexus-cipher>2.0</dependency.org.codehaus.plexus.plexus-cipher>
-        <dependency.org.codehaus.plexus.plexus-interpolation>1.29</dependency.org.codehaus.plexus.plexus-interpolation>
+        <dependency.org.codehaus.plexus.plexus-interpolation>1.30.2</dependency.org.codehaus.plexus.plexus-interpolation>
         <dependency.org.codehaus.plexus.plexus-sec-dispatcher>2.0</dependency.org.codehaus.plexus.plexus-sec-dispatcher>
-        <dependency.org.codehaus.plexus.plexus-utils>3.6.1</dependency.org.codehaus.plexus.plexus-utils>
-        <dependency.org.easymock>5.6.0</dependency.org.easymock>
+        <dependency.org.codehaus.plexus.plexus-utils>3.7.0</dependency.org.codehaus.plexus.plexus-utils>
+        <dependency.org.easymock>5.7.0</dependency.org.easymock>
         <dependency.org.eclipse.jetty>11.0.26</dependency.org.eclipse.jetty>
         <dependency.org.ops4j.base>1.5.1</dependency.org.ops4j.base>
         <dependency.org.ops4j.pax.exam>4.13.5</dependency.org.ops4j.pax.exam>
@@ -109,7 +109,7 @@
         <dependency.org.osgi.core>6.0.0</dependency.org.osgi.core>
         <dependency.org.osgi.service.cm>1.6.1</dependency.org.osgi.service.cm>
         <dependency.org.powermock>2.0.9</dependency.org.powermock>
-        <dependency.org.slf4j>2.0.17</dependency.org.slf4j>
+        <dependency.org.slf4j>2.0.20</dependency.org.slf4j>
 
     </properties>
 
