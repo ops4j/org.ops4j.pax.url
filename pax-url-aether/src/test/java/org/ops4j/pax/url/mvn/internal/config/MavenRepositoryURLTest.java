@@ -124,6 +124,8 @@ public class MavenRepositoryURLTest
         assertEquals( "ftp://***@repo.example.com/maven2/", MavenRepositoryURL.maskUserInfo( "ftp://user:secret@repo.example.com/maven2/" ) );
         assertEquals( "file://***@uncshare/c:/users/repository/", MavenRepositoryURL.maskUserInfo( "file://user:secret@uncshare/c:/users/repository/" ) );
         assertEquals( "file://***@uncshare/c:\\users\\repository\\", MavenRepositoryURL.maskUserInfo( "file://user:secret@uncshare/c:\\users\\repository\\" ) );
+        assertEquals( "file://***@uncshare/Program Files/repository/", MavenRepositoryURL.maskUserInfo( "file://user:secret@uncshare/Program Files/repository/" ) );
+        assertEquals( "file://***@uncshare/share/", MavenRepositoryURL.maskUserInfo( "file://DOMAIN\\user:secret@uncshare/share/" ) );
 
         assertEquals( "https://repo.example.com/maven2/", MavenRepositoryURL.maskUserInfo( "https://repo.example.com/maven2/" ) );
         assertEquals( "https://repo.example.com/maven2@snapshots@id=repository1", MavenRepositoryURL.maskUserInfo( "https://repo.example.com/maven2@snapshots@id=repository1" ) );
@@ -131,6 +133,9 @@ public class MavenRepositoryURLTest
         assertEquals( "https://repo.example.com/maven2/?user=a@b", MavenRepositoryURL.maskUserInfo( "https://repo.example.com/maven2/?user=a@b" ) );
         assertEquals( "file:///C:/Users/john@corp/repository/", MavenRepositoryURL.maskUserInfo( "file:///C:/Users/john@corp/repository/" ) );
         assertEquals( "file:repository1/", MavenRepositoryURL.maskUserInfo( "file:repository1/" ) );
+        assertEquals( "file:/path/to/repository/", MavenRepositoryURL.maskUserInfo( "file:/path/to/repository/" ) );
+        assertEquals( "file:/path/to/john@corp/repository@snapshots", MavenRepositoryURL.maskUserInfo( "file:/path/to/john@corp/repository@snapshots" ) );
+        assertEquals( "file:/C:/Program Files/john@corp/repository@snapshots", MavenRepositoryURL.maskUserInfo( "file:/C:/Program Files/john@corp/repository@snapshots" ) );
         assertEquals( "file://uncshare/c:\\users\\repository\\", MavenRepositoryURL.maskUserInfo( "file://uncshare/c:\\users\\repository\\" ) );
         assertEquals( "file:///C:/Program Files/repository@snapshots", MavenRepositoryURL.maskUserInfo( "file:///C:/Program Files/repository@snapshots" ) );
         assertEquals( "file:///C:\\Users\\john@corp\\repository@snapshots", MavenRepositoryURL.maskUserInfo( "file:///C:\\Users\\john@corp\\repository@snapshots" ) );
