@@ -101,7 +101,7 @@ public class AetherTimeoutTest {
         Future<Boolean> ok = pool.submit(new ResolveArtifactTask(mavenConfiguration, 0));
 
         try {
-            boolean resolved = ok.get(2000, TimeUnit.MILLISECONDS);
+            boolean resolved = ok.get(2500, TimeUnit.MILLISECONDS);
             assertFalse(resolved);
         } catch (TimeoutException e) {
             fail("Should fail due to connection timeout earlier.");

@@ -93,23 +93,24 @@ public class PaxLocalRepositoryManager implements LocalRepositoryManager {
                 && !request.getArtifact().isSnapshot()
                 && (Boolean) session.getConfigProperties().get(PROPERTY_UPDATE_RELEASES)) {
             // check if we should force download
-            File trackingFile = getTrackingFile(result.getFile());
-            Properties props = trackingFileManager.read(trackingFile);
+            File resultFile = result.getPath().toFile();
+            File trackingFile = getTrackingFile(resultFile);
+            Properties props = trackingFileManager.read(trackingFile.toPath());
             if (props != null) {
-                String localKey = result.getFile().getName() + ">";
+                String localKey = resultFile.getName() + ">";
                 if (props.get(localKey) == null) {
                     // artifact is available, but doesn't origin from local repository
                     for (RemoteRepository repo : request.getRepositories()) {
-                        String remoteKey = result.getFile().getName() + ">" + repo.getId();
+                        String remoteKey = resultFile.getName() + ">" + repo.getId();
                         if (props.get(remoteKey) != null) {
                             // artifact origins from remote repository, check policy
-                            long lastUpdated = result.getFile().lastModified();
+                            long lastUpdated = resultFile.lastModified();
                             RepositoryPolicy policy = remoteRepositoryManager.getPolicy(session, repo, true, false);
-                            if (updatePolicyAnalyzer.isUpdatedRequired(session, lastUpdated, policy.getUpdatePolicy())) {
+                            if (updatePolicyAnalyzer.isUpdatedRequired(session, lastUpdated, policy.getArtifactUpdatePolicy())) {
                                 result.setAvailable(false);
-                                // needed for non SNAPSHOTs.
+                                // needed for non SNAPSHOT versions.
                                 // If we don't null, PeekTaskRunner will be used instead of GetTaskRunner
-                                result.setFile(null);
+                                result.setPath(null);
                                 result.setRepository(repo);
                                 break;
                             }
@@ -129,13 +130,13 @@ public class PaxLocalRepositoryManager implements LocalRepositoryManager {
         if (!request.getArtifact().isSnapshot()
                 && (Boolean) session.getConfigProperties().get(PROPERTY_UPDATE_RELEASES)) {
             String path = getPathForLocalArtifact(request.getArtifact());
-            File artifactFile = new File(getRepository().getBasedir(), path);
+            File artifactFile = new File(getRepository().getBasePath().toFile(), path);
             File trackingFile = getTrackingFile(artifactFile);
             String repoId = request.getRepository() == null ? "" : request.getRepository().getId();
 
             Map<String, String> updates = new HashMap<>();
             updates.put(artifactFile.getName() + ">" + repoId, "");
-            trackingFileManager.update(trackingFile, updates);
+            trackingFileManager.update(trackingFile.toPath(), updates);
         }
     }
 

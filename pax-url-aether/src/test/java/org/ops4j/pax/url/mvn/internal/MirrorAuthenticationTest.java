@@ -173,7 +173,7 @@ public class MirrorAuthenticationTest
                                        new AetherBasedResolver( config ) );
 
         thrown.expect( IOException.class );
-        thrown.expectMessage( "status code: 401, reason phrase: Unauthorized (401)" );
+        thrown.expectMessage( "HTTP Status: 401" );
         c.getInputStream();
     }
 

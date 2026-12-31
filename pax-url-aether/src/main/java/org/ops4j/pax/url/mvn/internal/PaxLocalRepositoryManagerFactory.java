@@ -26,6 +26,7 @@ import org.eclipse.aether.repository.LocalRepository;
 import org.eclipse.aether.repository.LocalRepositoryManager;
 import org.eclipse.aether.repository.NoLocalRepositoryManagerException;
 import org.eclipse.aether.spi.localrepo.LocalRepositoryManagerFactory;
+import org.eclipse.aether.spi.remoterepo.RepositoryKeyFunctionFactory;
 
 public class PaxLocalRepositoryManagerFactory implements LocalRepositoryManagerFactory {
 
@@ -38,10 +39,11 @@ public class PaxLocalRepositoryManagerFactory implements LocalRepositoryManagerF
 
     public PaxLocalRepositoryManagerFactory(LocalPathComposer localPathComposer, TrackingFileManager trackingFileManager,
             LocalPathPrefixComposerFactory localPathPrefixComposerFactory,
-            UpdatePolicyAnalyzer updatePolicyAnalyzer, RemoteRepositoryManager remoteRepositoryManager) {
+            UpdatePolicyAnalyzer updatePolicyAnalyzer, RemoteRepositoryManager remoteRepositoryManager,
+            RepositoryKeyFunctionFactory repositoryKeyFunctionFactory) {
         // we can't extend org.eclipse.aether.internal.impl.EnhancedLocalRepositoryManager,
         // so we have to delegate
-        delegate = new EnhancedLocalRepositoryManagerFactory(localPathComposer, trackingFileManager, localPathPrefixComposerFactory);
+        delegate = new EnhancedLocalRepositoryManagerFactory(localPathComposer, trackingFileManager, localPathPrefixComposerFactory, repositoryKeyFunctionFactory);
 
         this.updatePolicyAnalyzer = updatePolicyAnalyzer;
         this.remoteRepositoryManager = remoteRepositoryManager;
@@ -56,7 +58,7 @@ public class PaxLocalRepositoryManagerFactory implements LocalRepositoryManagerF
     @Override
     public LocalRepositoryManager newInstance(RepositorySystemSession repositorySystemSession, LocalRepository localRepository) throws NoLocalRepositoryManagerException {
         LocalRepositoryManager delegate = this.delegate.newInstance(repositorySystemSession, localRepository);
-        return new PaxLocalRepositoryManager(localRepository.getBasedir(), delegate,
+        return new PaxLocalRepositoryManager(localRepository.getBasePath().toFile(), delegate,
                 updatePolicyAnalyzer, remoteRepositoryManager, trackingFileManager);
     }
 

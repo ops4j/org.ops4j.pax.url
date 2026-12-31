@@ -90,7 +90,18 @@
 
         <!-- Maven -->
 
-        <!-- We get ALL our Maven / Maven Resolver dependencies through MiMa -->
+        <dependency>
+            <groupId>org.apache.maven.resolver</groupId>
+            <artifactId>maven-resolver-supplier-mvn3</artifactId>
+            <version>${dependency.org.apache.maven.resolver}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.maven.resolver</groupId>
+            <artifactId>maven-resolver-transport-apache</artifactId>
+            <version>${dependency.org.apache.maven.resolver}</version>
+        </dependency>
+
+        <!-- We get almost ALL our Maven / Maven Resolver dependencies through MiMa -->
 
         <dependency>
             <groupId>eu.maveniverse.maven.mima</groupId>

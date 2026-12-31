@@ -16,7 +16,9 @@
 package org.ops4j.pax.url.mvn.internal;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -98,10 +100,16 @@ public class AetherResolutionWithHintsTest {
             assertTrue(exception instanceof ArtifactResolutionException);
             ArtifactResolutionException are = (ArtifactResolutionException) exception;
             assertThat(are.getResult().getExceptions().size(), equalTo(3));
-            assertTrue("Non-retryable exception", are.getResult().getExceptions().get(0) instanceof ArtifactNotFoundException);
-            assertTrue("Non-retryable exception", are.getResult().getExceptions().get(1) instanceof ArtifactNotFoundException);
-            assertTrue("Retryable exception", are.getResult().getExceptions().get(2) instanceof ArtifactTransferException);
-            assertFalse("Retryable exception", are.getResult().getExceptions().get(2) instanceof ArtifactNotFoundException);
+            List<Exception> exceptions = new ArrayList<>(are.getResult().getExceptions());
+            exceptions.sort((o1, o2) -> {
+                ArtifactTransferException e1 = (ArtifactTransferException) o1;
+                ArtifactTransferException e2 = (ArtifactTransferException) o2;
+                return e1.getRepository().getUrl().compareTo(e2.getRepository().getUrl());
+            });
+            assertTrue("Non-retryable exception", exceptions.get(0) instanceof ArtifactNotFoundException);
+            assertTrue("Non-retryable exception", exceptions.get(1) instanceof ArtifactNotFoundException);
+            assertTrue("Retryable exception", exceptions.get(2) instanceof ArtifactTransferException);
+            assertFalse("Retryable exception", exceptions.get(2) instanceof ArtifactNotFoundException);
 
             try {
                 // try again with exception hint

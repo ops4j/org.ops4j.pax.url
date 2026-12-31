@@ -172,7 +172,7 @@ public class AuthenticationTest
                                        new AetherBasedResolver( config ) );
 
         thrown.expect( IOException.class );
-        thrown.expectMessage( new StringContains("status code: 401, reason phrase: Unauthorized (401)") );
+        thrown.expectMessage( new StringContains("HTTP Status: 401") );
         c.getInputStream();
     }
 
@@ -218,7 +218,7 @@ public class AuthenticationTest
         Connection c = new Connection( new URL( null, "mvn:ant/ant/1.5.1", new Handler() ),
                                        new AetherBasedResolver( config ) );
         thrown.expect( IOException.class );
-        thrown.expectMessage( new StringContains("status code: 401, reason phrase: Unauthorized (401)") );
+        thrown.expectMessage( new StringContains("HTTP Status: 401") );
         c.getInputStream();
     }    
 }

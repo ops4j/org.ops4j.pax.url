@@ -293,8 +293,8 @@ public class MirrorTest {
 		assertNotNull( mirrors1 ) ;
 		assertEquals( 1, mirrors1.size() );
         assertTrue(mirrors1.get(0).getPolicy(false).isEnabled());
-		assertEquals( "interval:42", mirrors1.get( 0 ).getPolicy( false ).getUpdatePolicy() );
-		assertEquals( CHECKSUM_POLICY_WARN, mirrors1.get( 0 ).getPolicy( false ).getChecksumPolicy() );
+		assertEquals( "interval:42", mirrors1.get( 0 ).getPolicy( false ).getArtifactUpdatePolicy() );
+		assertEquals( CHECKSUM_POLICY_FAIL, mirrors1.get( 0 ).getPolicy( false ).getChecksumPolicy() );
 
 		@SuppressWarnings("resource")
 		List<RemoteRepository> mirrors2 = new AetherBasedResolver( getConfig( "settings-mirror1.xml", remote2, remote1 ) )
@@ -304,7 +304,7 @@ public class MirrorTest {
 		assertNotNull( mirrors2) ;
 		assertEquals( 1, mirrors2.size() );
         assertTrue(mirrors2.get(0).getPolicy(false).isEnabled());
-		assertEquals( "interval:42", mirrors2.get( 0 ).getPolicy( false ).getUpdatePolicy() );
+		assertEquals( "interval:42", mirrors2.get( 0 ).getPolicy( false ).getArtifactUpdatePolicy() );
 		assertEquals( CHECKSUM_POLICY_WARN, mirrors2.get( 0 ).getPolicy( false ).getChecksumPolicy() );
 
 	}

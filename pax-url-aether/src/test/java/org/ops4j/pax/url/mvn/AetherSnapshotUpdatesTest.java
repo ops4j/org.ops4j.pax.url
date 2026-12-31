@@ -193,7 +193,9 @@ public class AetherSnapshotUpdatesTest {
         resolver.resolve("org.ops4j.pax.web", "pax-web-api",
                 "", "jar", "1-SNAPSHOT");
 
-        assertThat(HITS.size(), equalTo(2));
+        assertThat(HITS.size(), equalTo(3));
+        assertThat(HITS.get("/repository/.meta/prefixes.txt"),
+                equalTo(1));
         assertThat(HITS.get("/repository/org/ops4j/pax/web/pax-web-api/1-SNAPSHOT/maven-metadata.xml"),
                 equalTo(1));
         assertThat(HITS.get("/repository/org/ops4j/pax/web/pax-web-api/1-SNAPSHOT/pax-web-api-1-20161017.101010-1.jar"),

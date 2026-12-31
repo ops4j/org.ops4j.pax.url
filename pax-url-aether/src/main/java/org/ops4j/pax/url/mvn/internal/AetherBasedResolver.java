@@ -82,6 +82,7 @@ import org.eclipse.aether.transfer.ArtifactNotFoundException;
 import org.eclipse.aether.transfer.ArtifactTransferException;
 import org.eclipse.aether.transfer.MetadataNotFoundException;
 import org.eclipse.aether.transfer.MetadataTransferException;
+import org.eclipse.aether.transport.apache.ApacheTransporterConfigurationKeys;
 import org.eclipse.aether.util.repository.AuthenticationBuilder;
 import org.eclipse.aether.util.repository.ConservativeAuthenticationSelector;
 import org.eclipse.aether.util.repository.DefaultAuthenticationSelector;
@@ -464,7 +465,7 @@ public class AetherBasedResolver implements MavenResolver {
                         LocalRepositoryManager lrm = session.getLocalRepositoryManager();
                         // this already takes "split" configuration into account
                         String path = lrm.getPathForLocalMetadata(metadata);
-                        File metadataLocation = new File(lrm.getRepository().getBasedir(), path).getParentFile();
+                        File metadataLocation = new File(lrm.getRepository().getBasePath().toFile(), path).getParentFile();
 
                         Set<Version> versions = new TreeSet<>();
                         if (metadataLocation.isDirectory()) {
@@ -515,7 +516,7 @@ public class AetherBasedResolver implements MavenResolver {
                         try {
                             return m_repoSystem
                                     .resolveArtifact(session, new ArtifactRequest(artifact, null, null))
-                                    .getArtifact().getFile();
+                                    .getArtifact().getPath().toFile();
                         } catch (ArtifactResolutionException e) {
                             // Ignore
                         }
@@ -549,7 +550,7 @@ public class AetherBasedResolver implements MavenResolver {
             artifact = resolveLatestVersionRange(session, configuredRepositories, artifact);
             return m_repoSystem
                     .resolveArtifact(session, new ArtifactRequest(artifact, configuredRepositories, null))
-                    .getArtifact().getFile();
+                    .getArtifact().getPath().toFile();
         } catch (ArtifactResolutionException e) {
             // we know there's one ArtifactResult, because there was one ArtifactRequest
             ArtifactResolutionException original = new ArtifactResolutionException(e.getResults(),
@@ -607,8 +608,8 @@ public class AetherBasedResolver implements MavenResolver {
             boolean merged = false;
             List<MetadataResult> results = m_repoSystem.resolveMetadata(session, requests);
             for (MetadataResult result : results) {
-                if (result.getMetadata() != null && result.getMetadata().getFile() != null) {
-                    FileInputStream fis = new FileInputStream(result.getMetadata().getFile());
+                if (result.getMetadata() != null && result.getMetadata().getPath() != null) {
+                    FileInputStream fis = new FileInputStream(result.getMetadata().getPath().toFile());
                     org.apache.maven.artifact.repository.metadata.Metadata m = new MetadataXpp3Reader().read(fis, false);
                     fis.close();
                     if (m.getVersioning() != null) {
@@ -693,7 +694,7 @@ public class AetherBasedResolver implements MavenResolver {
         }
         try {
             Metadata metadata = new DefaultMetadata(groupId, artifactId, version,
-                    type, Metadata.Nature.RELEASE_OR_SNAPSHOT, artifact);
+                    type, Metadata.Nature.RELEASE_OR_SNAPSHOT, artifact.toPath());
             InstallRequest request = new InstallRequest();
             request.addMetadata(metadata);
             m_repoSystem.install(session, request);
@@ -905,7 +906,7 @@ public class AetherBasedResolver implements MavenResolver {
      */
     private void selectDefaultRepository(List<LocalRepositoryWithConfig> list, MavenRepositoryURL repo) {
         if (repo.getFile() != null) {
-            LocalRepository local = new LocalRepository(repo.getFile(), ENHANCED_REPOSITORY_TYPE);
+            LocalRepository local = new LocalRepository(repo.getFile().toPath(), ENHANCED_REPOSITORY_TYPE);
             list.add(new LocalRepositoryWithConfig(local, repo));
         }
     }
@@ -1069,7 +1070,7 @@ public class AetherBasedResolver implements MavenResolver {
     }
 
     /**
-     * <p>Pax URL 2.6 manually checked mirros, proxies and authentication configuration to replace
+     * <p>Pax URL 2.6 manually checked mirrors, proxies and authentication configuration to replace
      * list of target {@link RemoteRepository repositories} with mirrored/proxied ones.</p>
      *
      * <p>Here we'll use {@link RepositorySystem#newResolutionRepositories}. If passes session is null, a
@@ -1182,6 +1183,10 @@ public class AetherBasedResolver implements MavenResolver {
         session.setConfigProperty("aether.enhancedLocalRepository.releasesPrefix", repoURL.getSplitReleasesPrefix());
         session.setConfigProperty("aether.enhancedLocalRepository.snapshotsPrefix", repoURL.getSplitSnapshotsPrefix());
 
+        // needed before constructing local repository manager
+        session.setConfigProperty(ConfigurationProperties.REPOSITORY_TRACKING_REPOSITORY_KEY_FUNCTION, "simple");
+//        session.setConfigProperty(ConfigurationProperties.REPOSITORY_SYSTEM_REPOSITORY_KEY_FUNCTION, "simple");
+
         session.setLocalRepositoryManager(m_repoSystem.newLocalRepositoryManager(session, repo.repository));
 
         session.setMirrorSelector(m_mirrorSelector);
@@ -1239,7 +1244,7 @@ public class AetherBasedResolver implements MavenResolver {
         // also for proxies, it chooses between:
         //  - org.apache.http.impl.conn.DefaultProxyRoutePlanner (when off)
         //  - org.apache.http.impl.conn.SystemDefaultRoutePlanner (when on, delegates to java.net.ProxySelector.getDefault())
-        session.setConfigProperty("aether.connector.http.useSystemProperties", m_useSystemProperties);
+        session.setConfigProperty(ApacheTransporterConfigurationKeys.CONFIG_PROP_USE_SYSTEM_PROPERTIES, m_useSystemProperties);
 
         // configuration used by Pax URL 2.6, but not available in Pax URL 3 with maven-resolver-transport-http
         // where HttpClient is configured using https://maven.apache.org/resolver/configuration.html:
@@ -1381,6 +1386,10 @@ public class AetherBasedResolver implements MavenResolver {
 
     private RepositorySystemSession newDefaultRepositorySystemSession() {
         DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
+
+        // needed before constructing local repository manager
+        session.setConfigProperty(ConfigurationProperties.REPOSITORY_TRACKING_REPOSITORY_KEY_FUNCTION, "simple");
+//        session.setConfigProperty(ConfigurationProperties.REPOSITORY_SYSTEM_REPOSITORY_KEY_FUNCTION, "simple");
 
         session.setLocalRepositoryManager(m_repoSystem.newLocalRepositoryManager(session, m_localRepository));
 

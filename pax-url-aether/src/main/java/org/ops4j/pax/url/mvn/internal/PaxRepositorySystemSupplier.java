@@ -15,23 +15,13 @@
  */
 package org.ops4j.pax.url.mvn.internal;
 
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.HashMap;
 
 import org.eclipse.aether.impl.LocalRepositoryProvider;
-import org.eclipse.aether.impl.RemoteRepositoryManager;
-import org.eclipse.aether.impl.UpdatePolicyAnalyzer;
 import org.eclipse.aether.internal.impl.DefaultLocalRepositoryProvider;
-import org.eclipse.aether.internal.impl.LocalPathComposer;
-import org.eclipse.aether.internal.impl.LocalPathPrefixComposerFactory;
-import org.eclipse.aether.internal.impl.TrackingFileManager;
-import org.eclipse.aether.spi.connector.checksum.ChecksumPolicyProvider;
-import org.eclipse.aether.spi.connector.transport.TransporterFactory;
+import org.eclipse.aether.internal.impl.EnhancedLocalRepositoryManagerFactory;
 import org.eclipse.aether.spi.localrepo.LocalRepositoryManagerFactory;
 import org.eclipse.aether.supplier.RepositorySystemSupplier;
-import org.eclipse.aether.transport.http.ChecksumExtractor;
-import org.eclipse.aether.transport.http.HttpTransporterFactory;
 
 /**
  * Extension of {@link RepositorySystemSupplier} to provide enhanced and Pax URL specific functionality to
@@ -39,49 +29,24 @@ import org.eclipse.aether.transport.http.HttpTransporterFactory;
  */
 public class PaxRepositorySystemSupplier extends RepositorySystemSupplier {
 
-    private final UpdatePolicyAnalyzer updatePolicyAnalyzer;
-    private final ChecksumPolicyProvider checksumPolicyProvider;
-    private final RemoteRepositoryManager remoteRepositoryManager;
-
     public PaxRepositorySystemSupplier() {
-        updatePolicyAnalyzer = super.getUpdatePolicyAnalyzer();
-        checksumPolicyProvider = super.getChecksumPolicyProvider();
-        remoteRepositoryManager = super.getRemoteRepositoryManager(updatePolicyAnalyzer, checksumPolicyProvider);
+        super();
     }
 
     @Override
-    protected Map<String, TransporterFactory> getTransporterFactories(Map<String, ChecksumExtractor> extractors) {
-        Map<String, TransporterFactory> factories = super.getTransporterFactories(extractors);
-        // explicit indication that we're not using maven-resolver-transport-wagon
-        factories.put(HttpTransporterFactory.NAME, new HttpTransporterFactory(extractors));
-        factories.remove("wagon");
-
-        return factories;
-    }
-
-    @Override
-    protected LocalRepositoryProvider getLocalRepositoryProvider(LocalPathComposer localPathComposer, TrackingFileManager trackingFileManager, LocalPathPrefixComposerFactory localPathPrefixComposerFactory) {
-        Set<LocalRepositoryManagerFactory> localRepositoryProviders = new HashSet<>(1);
-        localRepositoryProviders.add(new PaxLocalRepositoryManagerFactory(localPathComposer, trackingFileManager,
-                localPathPrefixComposerFactory,
-                updatePolicyAnalyzer, remoteRepositoryManager));
-
+    protected LocalRepositoryProvider createLocalRepositoryProvider() {
+        HashMap<String, LocalRepositoryManagerFactory> localRepositoryProviders = new HashMap<>(2);
+        // Pax URL version of enhanced manager factory
+        localRepositoryProviders.put(
+                EnhancedLocalRepositoryManagerFactory.NAME,
+                new PaxLocalRepositoryManagerFactory(
+                        getLocalPathComposer(),
+                        getTrackingFileManager(),
+                        getLocalPathPrefixComposerFactory(),
+                        getUpdatePolicyAnalyzer(),
+                        getRemoteRepositoryManager(),
+                        getRepositoryKeyFunctionFactory()));
         return new DefaultLocalRepositoryProvider(localRepositoryProviders);
-    }
-
-    @Override
-    protected UpdatePolicyAnalyzer getUpdatePolicyAnalyzer() {
-        return updatePolicyAnalyzer;
-    }
-
-    @Override
-    protected ChecksumPolicyProvider getChecksumPolicyProvider() {
-        return checksumPolicyProvider;
-    }
-
-    @Override
-    protected RemoteRepositoryManager getRemoteRepositoryManager(UpdatePolicyAnalyzer updatePolicyAnalyzer, ChecksumPolicyProvider checksumPolicyProvider) {
-        return remoteRepositoryManager;
     }
 
 }
