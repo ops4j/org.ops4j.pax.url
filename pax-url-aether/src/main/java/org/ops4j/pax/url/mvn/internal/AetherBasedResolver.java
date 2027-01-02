@@ -25,6 +25,7 @@ import java.net.MalformedURLException;
 import java.net.NoRouteToHostException;
 import java.net.SocketTimeoutException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -46,13 +47,11 @@ import org.apache.maven.artifact.repository.metadata.SnapshotVersion;
 import org.apache.maven.artifact.repository.metadata.Versioning;
 import org.apache.maven.artifact.repository.metadata.io.xpp3.MetadataXpp3Reader;
 import org.apache.maven.artifact.repository.metadata.io.xpp3.MetadataXpp3Writer;
-import org.apache.maven.repository.internal.MavenRepositorySystemUtils;
 import org.apache.maven.settings.Mirror;
 import org.apache.maven.settings.Server;
 import org.apache.maven.settings.Settings;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.ConfigurationProperties;
-import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositoryException;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
@@ -145,14 +144,14 @@ public class AetherBasedResolver implements MavenResolver {
     // new maven-resolver-supplier (org.eclipse.aether.supplier.RepositorySystemSupplier)
     final private RepositorySystem m_repoSystem;
     // default session used to apply mirrors and proxies when there's no other session
-    final private RepositorySystemSession m_defaultSession;
+    final private RepositorySystemSession.CloseableSession m_defaultSession;
 
     final private MirrorSelector m_mirrorSelector;
     final private ProxySelector m_proxySelector;
     final private AuthenticationSelector m_authenticationSelector;
 
     // cache of sessions per local repository
-    private final ConcurrentMap<LocalRepository, Deque<RepositorySystemSession>> sessions = new ConcurrentHashMap<>();
+    private final ConcurrentMap<LocalRepository, Deque<RepositorySystemSession.CloseableSession>> sessions = new ConcurrentHashMap<>();
 
     private final AtomicBoolean m_shutdown = new AtomicBoolean(false);
 
@@ -180,7 +179,7 @@ public class AetherBasedResolver implements MavenResolver {
 
         File localRepository = m_config.getLocalRepository();
         if (localRepository != null) {
-            m_localRepository = new LocalRepository(localRepository, ENHANCED_REPOSITORY_TYPE);
+            m_localRepository = new LocalRepository(localRepository.toPath(), ENHANCED_REPOSITORY_TYPE);
         } else {
             m_localRepository = null;
         }
@@ -210,6 +209,9 @@ public class AetherBasedResolver implements MavenResolver {
     @Override
     public void close() throws IOException {
         // https://github.com/ops4j/org.ops4j.pax.url/issues/417#issuecomment-1812559451
+        m_defaultSession.close();
+        sessions.values().forEach(deque ->
+                deque.forEach(RepositorySystemSession.CloseableSession::close));
         m_repoSystem.shutdown();
         m_shutdown.set(true);
         sessions.clear();
@@ -258,7 +260,7 @@ public class AetherBasedResolver implements MavenResolver {
     }
 
     /**
-     * <p>Configures Maven Resolver's {@link MirrorSelector} with mirros from settings.xml, manual mirror information and
+     * <p>Configures Maven Resolver's {@link MirrorSelector} with mirrors from settings.xml, manual mirror information and
      * possibly {@code mavenMirrorUrl} system property or {@code MAVEN_MIRROR_URL} environment variable.</p>
      *
      * <p>Pax URL 2 configured mirror authentication data here, but it's no longer necessary</p>
@@ -451,7 +453,7 @@ public class AetherBasedResolver implements MavenResolver {
             // first, each "default repo" will be treated as local repo and resolution will be performed
             // without remote repositories
             for (LocalRepositoryWithConfig repo : defaultRepositories) {
-                RepositorySystemSession session = findOrCreateSession(repo);
+                RepositorySystemSession.CloseableSession session = findOrCreateSession(repo);
                 if (session == null) {
                     throw new IllegalStateException("No session configured for default repository " + repo);
                 }
@@ -464,8 +466,8 @@ public class AetherBasedResolver implements MavenResolver {
 
                         LocalRepositoryManager lrm = session.getLocalRepositoryManager();
                         // this already takes "split" configuration into account
-                        String path = lrm.getPathForLocalMetadata(metadata);
-                        File metadataLocation = new File(lrm.getRepository().getBasePath().toFile(), path).getParentFile();
+                        Path path = lrm.getAbsolutePathForLocalMetadata(metadata);
+                        File metadataLocation = path.getParent().toFile();
 
                         Set<Version> versions = new TreeSet<>();
                         if (metadataLocation.isDirectory()) {
@@ -530,7 +532,7 @@ public class AetherBasedResolver implements MavenResolver {
         }
 
         // 2). Resolve using collection of remote repositories with single local repository as cache
-        RepositorySystemSession session = findOrCreateSession(null);
+        RepositorySystemSession.CloseableSession session = findOrCreateSession(null);
 
         if (session == null) {
             LOG.debug("Skipping remote repository resolution - no local repository configured");
@@ -575,7 +577,7 @@ public class AetherBasedResolver implements MavenResolver {
 
     @Override
     public File resolveMetadata(String groupId, String artifactId, String type, String version, Exception previousException) throws IOException {
-        RepositorySystemSession session = findOrCreateSession(null);
+        RepositorySystemSession.CloseableSession session = findOrCreateSession(null);
         if (session == null) {
             LOG.warn("Can't resolve metadata without configured local repository");
             return null;
@@ -668,7 +670,7 @@ public class AetherBasedResolver implements MavenResolver {
     @Override
     public void upload(String groupId, String artifactId, String classifier, String extension, String version,
             File file) throws IOException {
-        RepositorySystemSession session = findOrCreateSession(null);
+        RepositorySystemSession.CloseableSession session = findOrCreateSession(null);
         if (session == null) {
             return;
         }
@@ -688,7 +690,7 @@ public class AetherBasedResolver implements MavenResolver {
     @Override
     public void uploadMetadata(String groupId, String artifactId, String type, String version,
             File artifact) throws IOException {
-        RepositorySystemSession session = findOrCreateSession(null);
+        RepositorySystemSession.CloseableSession session = findOrCreateSession(null);
         if (session == null) {
             return;
         }
@@ -1113,7 +1115,7 @@ public class AetherBasedResolver implements MavenResolver {
      * @param repo
      * @return
      */
-    private RepositorySystemSession findOrCreateSession(LocalRepositoryWithConfig repo) {
+    private RepositorySystemSession.CloseableSession findOrCreateSession(LocalRepositoryWithConfig repo) {
         if (repo == null) {
             if (m_localRepository == null) {
                 // user may explicitly (somehow) set this to null. It means no remote resolution can be performed
@@ -1124,11 +1126,11 @@ public class AetherBasedResolver implements MavenResolver {
             repo = new LocalRepositoryWithConfig(m_localRepository, m_config.getLocalMavenRepositoryURL());
         }
 
-        RepositorySystemSession session = null;
+        RepositorySystemSession.CloseableSession session = null;
         if (!m_shutdown.get()) {
             // when the resolver is shut down, let other thread continue with non-cached session - it may
             // fail later, but the session cache will be empty
-            Deque<RepositorySystemSession> deque = sessions.get(repo.repository);
+            Deque<RepositorySystemSession.CloseableSession> deque = sessions.get(repo.repository);
             if (deque != null) {
                 session = deque.pollFirst();
             }
@@ -1144,10 +1146,10 @@ public class AetherBasedResolver implements MavenResolver {
      *
      * @param session
      */
-    private void releaseSession(RepositorySystemSession session) {
+    private void releaseSession(RepositorySystemSession.CloseableSession session) {
         if (!m_shutdown.get()) {
             LocalRepository repo = session.getLocalRepository();
-            Deque<RepositorySystemSession> deque = sessions.get(repo);
+            Deque<RepositorySystemSession.CloseableSession> deque = sessions.get(repo);
             if (deque == null) {
                 sessions.putIfAbsent(repo, new ConcurrentLinkedDeque<>());
                 deque = sessions.get(repo);
@@ -1162,8 +1164,9 @@ public class AetherBasedResolver implements MavenResolver {
      *
      * @return
      */
-    private RepositorySystemSession newRepositorySystemSession(LocalRepositoryWithConfig repo) {
-        DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
+    private RepositorySystemSession.CloseableSession newRepositorySystemSession(LocalRepositoryWithConfig repo) {
+//        DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
+        RepositorySystemSession.SessionBuilder builder = m_repoSystem.createSessionBuilder();
 
         // before calling system.newLocalRepositoryManager() we have to set session config properties
         // because these are required by DefaultLocalPathPrefixComposerFactory.createComposer()
@@ -1173,46 +1176,47 @@ public class AetherBasedResolver implements MavenResolver {
 
         // the property names are protected in
         // org.eclipse.aether.internal.impl.LocalPathPrefixComposerFactorySupport ...
-        session.setConfigProperty("aether.enhancedLocalRepository.split", repoURL.isSplit());
-        session.setConfigProperty("aether.enhancedLocalRepository.splitLocal", repoURL.isSplitLocal());
-        session.setConfigProperty("aether.enhancedLocalRepository.splitRemote", repoURL.isSplitRemote());
-        session.setConfigProperty("aether.enhancedLocalRepository.splitRemoteRepository", repoURL.isSplitRemoteRepository());
-        session.setConfigProperty("aether.enhancedLocalRepository.splitRemoteRepositoryLast", repoURL.isSplitRemoteRepositoryLast());
-        session.setConfigProperty("aether.enhancedLocalRepository.localPrefix", repoURL.getSplitLocalPrefix());
-        session.setConfigProperty("aether.enhancedLocalRepository.remotePrefix", repoURL.getSplitRemotePrefix());
-        session.setConfigProperty("aether.enhancedLocalRepository.releasesPrefix", repoURL.getSplitReleasesPrefix());
-        session.setConfigProperty("aether.enhancedLocalRepository.snapshotsPrefix", repoURL.getSplitSnapshotsPrefix());
+        builder.setConfigProperty("aether.enhancedLocalRepository.split", repoURL.isSplit());
+        builder.setConfigProperty("aether.enhancedLocalRepository.splitLocal", repoURL.isSplitLocal());
+        builder.setConfigProperty("aether.enhancedLocalRepository.splitRemote", repoURL.isSplitRemote());
+        builder.setConfigProperty("aether.enhancedLocalRepository.splitRemoteRepository", repoURL.isSplitRemoteRepository());
+        builder.setConfigProperty("aether.enhancedLocalRepository.splitRemoteRepositoryLast", repoURL.isSplitRemoteRepositoryLast());
+        builder.setConfigProperty("aether.enhancedLocalRepository.localPrefix", repoURL.getSplitLocalPrefix());
+        builder.setConfigProperty("aether.enhancedLocalRepository.remotePrefix", repoURL.getSplitRemotePrefix());
+        builder.setConfigProperty("aether.enhancedLocalRepository.releasesPrefix", repoURL.getSplitReleasesPrefix());
+        builder.setConfigProperty("aether.enhancedLocalRepository.snapshotsPrefix", repoURL.getSplitSnapshotsPrefix());
 
         // needed before constructing local repository manager
-        session.setConfigProperty(ConfigurationProperties.REPOSITORY_TRACKING_REPOSITORY_KEY_FUNCTION, "simple");
+        builder.setConfigProperty(ConfigurationProperties.REPOSITORY_TRACKING_REPOSITORY_KEY_FUNCTION, "simple");
 //        session.setConfigProperty(ConfigurationProperties.REPOSITORY_SYSTEM_REPOSITORY_KEY_FUNCTION, "simple");
 
-        session.setLocalRepositoryManager(m_repoSystem.newLocalRepositoryManager(session, repo.repository));
+        builder.withLocalRepositories(repo.repository);
+//        session.setLocalRepositoryManager(m_repoSystem.newLocalRepositoryManager(session, repo.repository));
 
-        session.setMirrorSelector(m_mirrorSelector);
-        session.setProxySelector(m_proxySelector);
-        session.setAuthenticationSelector(m_authenticationSelector);
+        builder.setMirrorSelector(m_mirrorSelector);
+        builder.setProxySelector(m_proxySelector);
+        builder.setAuthenticationSelector(m_authenticationSelector);
 
         // some extra configuration
-        session.setOffline(m_config.isOffline());
-        session.setConfigProperty(ConfigurationProperties.INTERACTIVE, false);
-        session.setConfigProperty(ConfigurationProperties.HTTP_PREEMPTIVE_AUTH, true);
+        builder.setOffline(m_config.isOffline());
+        builder.setConfigProperty(ConfigurationProperties.INTERACTIVE, false);
+        builder.setConfigProperty(ConfigurationProperties.HTTP_PREEMPTIVE_AUTH, true);
 
-        session.setConfigProperty("aether.connector.basic.threads", 3);
-        session.setConfigProperty("aether.dependencyCollector.impl", "df"); // or "bf"
-        session.setConfigProperty(ConfigurationProperties.USER_AGENT, "Pax URL");
+        builder.setConfigProperty("aether.connector.basic.threads", 3);
+        builder.setConfigProperty("aether.dependencyCollector.impl", "df"); // or "bf"
+        builder.setConfigProperty(ConfigurationProperties.USER_AGENT, "Pax URL");
 
-        session.setResolutionErrorPolicy(new SimpleResolutionErrorPolicy(false, false));
+        builder.setResolutionErrorPolicy(new SimpleResolutionErrorPolicy(false, false));
 
         // PAXURL-322
         boolean updateReleases = m_config.getProperty(ServiceConstants.PROPERTY_UPDATE_RELEASES, false, Boolean.class);
         // because we should access it later using org.eclipse.aether.RepositorySystemSession.getConfigProperties()
-        session.setConfigProperty(PaxLocalRepositoryManager.PROPERTY_UPDATE_RELEASES, updateReleases);
+        builder.setConfigProperty(PaxLocalRepositoryManager.PROPERTY_UPDATE_RELEASES, updateReleases);
 
         // never call setUpdatePolicy() or setChecksumPolicy() on session, as this will override
         // values specified for each individual RemoteRepository
-        session.setUpdatePolicy(null);
-        session.setChecksumPolicy(null);
+        builder.setUpdatePolicy(null);
+        builder.setChecksumPolicy(null);
 
         // https://maven.apache.org/resolver/configuration.html lists all the supported properties
         // some of them are marked as "Supports Repo ID Suffix", which means the keys can be suffixed with "." + serverId
@@ -1225,10 +1229,10 @@ public class AetherBasedResolver implements MavenResolver {
 
         // org.apache.http.client.config.RequestConfig.Builder.setConnectTimeout()
         // org.apache.http.client.config.RequestConfig.Builder.setConnectionRequestTimeout()
-        session.setConfigProperty(ConfigurationProperties.CONNECT_TIMEOUT, connectionTimeout);
+        builder.setConfigProperty(ConfigurationProperties.CONNECT_TIMEOUT, connectionTimeout);
         // org.apache.http.config.SocketConfig.Builder.setSoTimeout()
         // org.apache.http.client.config.RequestConfig.Builder.setSocketTimeout()
-        session.setConfigProperty(ConfigurationProperties.REQUEST_TIMEOUT, readTimeout);
+        builder.setConfigProperty(ConfigurationProperties.REQUEST_TIMEOUT, readTimeout);
 
         // configuration related to maven-resolver-transport-http. Pax URL 2.6 configured its own
         // instance of org.apache.http.impl.client.CloseableHttpClient and put it into manual wagon
@@ -1244,7 +1248,7 @@ public class AetherBasedResolver implements MavenResolver {
         // also for proxies, it chooses between:
         //  - org.apache.http.impl.conn.DefaultProxyRoutePlanner (when off)
         //  - org.apache.http.impl.conn.SystemDefaultRoutePlanner (when on, delegates to java.net.ProxySelector.getDefault())
-        session.setConfigProperty(ApacheTransporterConfigurationKeys.CONFIG_PROP_USE_SYSTEM_PROPERTIES, m_useSystemProperties);
+        builder.setConfigProperty(ApacheTransporterConfigurationKeys.CONFIG_PROP_USE_SYSTEM_PROPERTIES, m_useSystemProperties);
 
         // configuration used by Pax URL 2.6, but not available in Pax URL 3 with maven-resolver-transport-http
         // where HttpClient is configured using https://maven.apache.org/resolver/configuration.html:
@@ -1259,14 +1263,14 @@ public class AetherBasedResolver implements MavenResolver {
         //  - org.apache.http.conn.ssl.TrustAllStrategy
         //  - org.apache.http.conn.ssl.NoopHostnameVerifier
         boolean secure = m_config.getCertificateCheck();
-        session.setConfigProperty(ConfigurationProperties.HTTPS_SECURITY_MODE, secure
+        builder.setConfigProperty(ConfigurationProperties.HTTPS_SECURITY_MODE, secure
                 ? ConfigurationProperties.HTTPS_SECURITY_MODE_DEFAULT
                 : ConfigurationProperties.HTTPS_SECURITY_MODE_INSECURE);
 
         // HttpClient retry handler (default: 3)
         int resolverRetryCount = m_config.getProperty(ConfigurationProperties.HTTP_RETRY_HANDLER_COUNT, ConfigurationProperties.DEFAULT_HTTP_RETRY_HANDLER_COUNT, Integer.class);
         int retryCount = m_config.getProperty(ServiceConstants.PROPERTY_CONNECTION_RETRY_COUNT, resolverRetryCount, Integer.class);
-        session.setConfigProperty(ConfigurationProperties.HTTP_RETRY_HANDLER_COUNT, resolverRetryCount);
+        builder.setConfigProperty(ConfigurationProperties.HTTP_RETRY_HANDLER_COUNT, resolverRetryCount);
 
         // iterate over available servers (mind that these are before proxying/mirroring, because
         // org.eclipse.aether.RepositorySystem.newResolutionRepositories() needs a session to work) and collect
@@ -1276,10 +1280,10 @@ public class AetherBasedResolver implements MavenResolver {
         for (Server s : m_settings.getServers()) {
             String sid = s.getId();
             if (s.getFilePermissions() != null) {
-                session.setConfigProperty("aether.connector.perms.fileMode." + sid, s.getFilePermissions());
+                builder.setConfigProperty("aether.connector.perms.fileMode." + sid, s.getFilePermissions());
             }
             if (s.getDirectoryPermissions() != null) {
-                session.setConfigProperty("aether.connector.perms.dirMode." + sid, s.getFilePermissions());
+                builder.setConfigProperty("aether.connector.perms.dirMode." + sid, s.getFilePermissions());
             }
 
             if (s.getConfiguration() == null) {
@@ -1321,8 +1325,8 @@ public class AetherBasedResolver implements MavenResolver {
                 } catch (NumberFormatException ignored) {
                 }
             }
-            session.setConfigProperty(ConfigurationProperties.CONNECT_TIMEOUT + "." + sid, serverConnectTimeout);
-            session.setConfigProperty(ConfigurationProperties.REQUEST_TIMEOUT + "." + sid, serverRequestTimeout);
+            builder.setConfigProperty(ConfigurationProperties.CONNECT_TIMEOUT + "." + sid, serverConnectTimeout);
+            builder.setConfigProperty(ConfigurationProperties.REQUEST_TIMEOUT + "." + sid, serverRequestTimeout);
 
             // headers. the new way
             // <server>
@@ -1350,7 +1354,7 @@ public class AetherBasedResolver implements MavenResolver {
                 }
             }
             if (!headers.isEmpty()) {
-                session.setConfigProperty(ConfigurationProperties.HTTP_HEADERS + "." + sid, headers);
+                builder.setConfigProperty(ConfigurationProperties.HTTP_HEADERS + "." + sid, headers);
             }
 
             // timeouts and headers, the old way
@@ -1381,30 +1385,33 @@ public class AetherBasedResolver implements MavenResolver {
             }
         }
 
-        return session;
+        return builder.build();
     }
 
-    private RepositorySystemSession newDefaultRepositorySystemSession() {
-        DefaultRepositorySystemSession session = MavenRepositorySystemUtils.newSession();
+    private RepositorySystemSession.CloseableSession newDefaultRepositorySystemSession() {
+        RepositorySystemSession.SessionBuilder builder = m_repoSystem.createSessionBuilder();
 
         // needed before constructing local repository manager
-        session.setConfigProperty(ConfigurationProperties.REPOSITORY_TRACKING_REPOSITORY_KEY_FUNCTION, "simple");
+        builder.setConfigProperty(ConfigurationProperties.REPOSITORY_TRACKING_REPOSITORY_KEY_FUNCTION, "simple");
 //        session.setConfigProperty(ConfigurationProperties.REPOSITORY_SYSTEM_REPOSITORY_KEY_FUNCTION, "simple");
 
-        session.setLocalRepositoryManager(m_repoSystem.newLocalRepositoryManager(session, m_localRepository));
+        builder.withLocalRepositories(m_localRepository);
+        // the above local repository will be used to create local repository manager, otherwise
+        // we'd have chicken&egg problem.
+        //        builder.setLocalRepositoryManager(m_repoSystem.newLocalRepositoryManager(session, m_localRepository));
 
-        session.setMirrorSelector(m_mirrorSelector);
-        session.setProxySelector(m_proxySelector);
-        session.setAuthenticationSelector(m_authenticationSelector);
+        builder.setMirrorSelector(m_mirrorSelector);
+        builder.setProxySelector(m_proxySelector);
+        builder.setAuthenticationSelector(m_authenticationSelector);
 
         // some extra configuration
-        session.setOffline(m_config.isOffline());
-        session.setConfigProperty(ConfigurationProperties.INTERACTIVE, false);
+        builder.setOffline(m_config.isOffline());
+        builder.setConfigProperty(ConfigurationProperties.INTERACTIVE, false);
 
-        session.setUpdatePolicy(null);
-        session.setChecksumPolicy(null);
+        builder.setUpdatePolicy(null);
+        builder.setChecksumPolicy(null);
 
-        return session;
+        return builder.build();
     }
 
     /**
